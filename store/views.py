@@ -1,5 +1,5 @@
 from rest_framework import generics, status
-from .models import product, Cart,  Order
+from .models import product, Cart,  Order, OrderItem
 from django.contrib.auth.models import User
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -56,40 +56,6 @@ class OrderListCreateView(generics.ListCreateAPIView):
 
 
 
-class CheckoutView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    @transaction.atomic  # ensures all actions succeed or all rollback
-    def post(self, request):
-        user = request.user
-        cart_items = Cart.objects.filter(user=user)
-
-        if not cart_items.exists():
-            return Response({"detail": "Your cart is empty."}, status=status.HTTP_400_BAD_REQUEST)
-
-        # calculate total
-        total_amount = sum([item.total_price for item in cart_items])
-
-        # create order
-        order = Order.objects.create(
-            user=user,
-            total_amount=total_amount
-        )
-
-        # clear the cart after order placed
-        cart_items.delete()
-
-        serializer = OrderSerializer(order)
-        return Response(
-            {
-                "message": "Order placed successfully!",
-                "order": serializer.data
-            },
-            status=status.HTTP_201_CREATED
-        )
-    
-from .models import Cart, Order, OrderItem
-from django.db import transaction
 
 class CheckoutView(APIView):
     permission_classes = [IsAuthenticated]
@@ -102,13 +68,13 @@ class CheckoutView(APIView):
         if not cart_items.exists():
             return Response({"detail": "Your cart is empty."}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Step 1: Calculate total
+       
         total_amount = sum([item.total_price for item in cart_items])
 
-        # Step 2: Create order
+        
         order = Order.objects.create(user=user, total_amount=total_amount)
 
-        # Step 3: Create OrderItems from cart
+        
         for item in cart_items:
             OrderItem.objects.create(
                 order=order,
@@ -117,10 +83,10 @@ class CheckoutView(APIView):
                 price=item.product.price
             )
 
-        # Step 4: Clear cart
+        
         cart_items.delete()
 
-        # Step 5: Response
+       
         serializer = OrderSerializer(order)
         return Response({
             "message": "Order placed successfully!",
